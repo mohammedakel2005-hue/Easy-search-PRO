@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WIKI SEARCH PRO</title>
+
+<style>
+:root {
+  --bg-main: radial-gradient(circle at top, #0a0a12, #000);
+  --text-color: #ffffff;
+  --input-bg: rgba(20,20,30,0.6);
+  --results-bg: rgba(10,10,20,0.85);
+}
+
+/* THEMES */
+body.theme-blue { --bg-main: radial-gradient(circle, #0a0f2c, #000); }
+body.theme-purple { --bg-main: radial-gradient(circle, #1a0a2c, #000); }
+body.theme-green { --bg-main: radial-gradient(circle, #0a2c1a, #000); }
+
+body.theme-light {
+  --bg-main: radial-gradient(circle, #ffffff, #eaeaea);
+  --text-color: #111;
+  --input-bg: rgba(255,255,255,0.7);
+  --results-bg: rgba(255,255,255,0.95);
+}
+
+body {
+  margin: 0;
+  height: 100vh;
+  background: var(--bg-main);
+  font-family: system-ui;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  transition: 0.4s;
+}
+
+/* 🔐 LOGIN */
+#loginScreen {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.login-box {
+  background: rgba(0,0,0,0.5);
+  padding: 25px;
+  border-radius: 12px;
+  backdrop-filter: blur(10px);
+  text-align: center;
+}
+
+.login-box input {
+  width: 220px;
+  height: 40px;
+  border-radius: 10px;
+  border: none;
+  padding: 0 10px;
+  margin-top: 10px;
+}
+
+.login-box button {
+  margin-top: 10px;
+}
+
+/* APP */
+#app { display: none; }
+
+.container { text-align: center; z-index: 10; }
+
+.title {
+  font-size: 48px;
+  font-weight: 900;
+  color: var(--text-color);
+  margin-bottom: 20px;
+}
+
+/* input */
+.input {
+  width: min(380px, 92vw);
+  height: 58px;
+  border-radius: 14px;
+  border: none;
+  outline: none;
+  padding: 0 15px;
+  font-size: 16px;
+  background: var(--input-bg);
+  color: var(--text-color);
+  backdrop-filter: blur(10px);
+}
+
+/* results */
+.results {
+  position: absolute;
+  top: 70px;
+  width: min(380px, 92vw);
+  background: var(--results-bg);
+  border-radius: 12px;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-5px);
+  transition: 0.2s;
+  pointer-events: none;
+}
+
+.results.show {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.result-item {
+  padding: 12px;
+  cursor: pointer;
+  color: var(--text-color);
+}
+
+.result-item:hover {
+  background: rgba(124,92,255,0.25);
+}
+
+/* buttons */
+.top-controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 10px;
+}
+
+button {
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.08);
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-color);
+  background: rgba(255,255,255,0.06);
+  backdrop-filter: blur(12px);
+  transition: 0.25s;
+}
+
+button:hover {
+  background: rgba(124,92,255,0.18);
+  transform: translateY(-2px);
+}
+
+/* 🔴 Logout button (مخفي افتراضيًا) */
+.logout-btn {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 9999;
+  display: none;
+}
+
+/* history */
+#historyBox {
+  position: absolute;
+  bottom: 15px;
+  left: 15px;
+  font-size: 12px;
+  color: var(--text-color);
+  background: rgba(255,255,255,0.05);
+  padding: 10px;
+  border-radius: 10px;
+  backdrop-filter: blur(10px);
+}
+</style>
+</head>
+
+<body>
+
+<!-- 🔴 Logout -->
+<button class="logout-btn" onclick="logout()">Logout</button>
+
+<!-- 🔐 LOGIN -->
+<div id="loginScreen">
+  <div class="login-box">
+    <h2 style="color:white">WIKI SEARCH</h2>
+    <input type="text" id="username" placeholder=" LOGIN ">
+    <br>
+    <button onclick="login()"> ENTER </button>
+  </div>
+</div>
+
+<!-- 🔎 APP -->
+<div id="app">
+
+<div class="top-controls">
+  <button onclick="setTheme('theme-blue')">Blue</button>
+  <button onclick="setTheme('theme-purple')">Purple</button>
+  <button onclick="setTheme('theme-green')">Green</button>
+  <button onclick="setTheme('theme-light')">Light</button>
+</div>
+
+<div class="container">
+  <div class="title">WIKI SEARCH</div>
+
+  <div style="position:relative">
+    <input class="input" type="text" placeholder="Search Wikipedia...">
+    <div id="results" class="results"></div>
+  </div>
+</div>
+
+<div id="historyBox">
+  <b>History:</b>
+  <div id="historyList"></div>
+</div>
+
+</div>
+
+<script>
+const input = document.querySelector(".input");
+const results = document.getElementById("results");
+const historyList = document.getElementById("historyList");
+
+/* LOGIN */
+function login() {
+  const name = document.getElementById("username").value;
+  if (!name) return alert("نورتنا عرفنا على اسمك");
+
+  localStorage.setItem("user", name);
+  showApp();
+
+  document.querySelector(".logout-btn").style.display = "block";
+}
+
+function logout() {
+  localStorage.removeItem("user");
+  document.querySelector(".logout-btn").style.display = "none";
+  location.reload();
+}
+
+function showApp() {
+  document.getElementById("loginScreen").style.display = "none";
+  document.getElementById("app").style.display = "block";
+}
+
+/* AUTO LOGIN */
+if (localStorage.getItem("user")) {
+  showApp();
+  document.querySelector(".logout-btn").style.display = "block";
+}
+
+/* SEARCH */
+input.addEventListener("input", async function () {
+  let value = this.value.trim();
+  results.innerHTML = "";
+
+  if (!value) {
+    results.classList.remove("show");
+    return;
+  }
+
+  const res = await fetch(
+    `https://en.wikipedia.org/w/api.php?action=opensearch&search=${value}&limit=5&namespace=0&format=json&origin=*`
+  );
+
+  const data = await res.json();
+  const titles = data[1];
+  const descs = data[2];
+  const links = data[3];
+
+  if (!titles.length) {
+    results.innerHTML = `<div class="result-item">No results</div>`;
+  } else {
+    titles.forEach((title, i) => {
+      const div = document.createElement("div");
+      div.classList.add("result-item");
+
+      div.innerHTML = `<b>${title}</b><br><small>${descs[i] || ""}</small>`;
+
+      div.onclick = () => {
+        const url = links[i]
+          ? links[i].replace("en.wikipedia.org", "ar.wikipedia.org")
+          : "https://ar.wikipedia.org/wiki/" + encodeURIComponent(title);
+
+        window.open(url, "_blank");
+        saveSearch(title);
+      };
+
+      results.appendChild(div);
+    });
+  }
+
+  results.classList.add("show");
+});
+
+/* HISTORY */
+function saveSearch(text) {
+  let history = JSON.parse(localStorage.getItem("history")) || [];
+  history.unshift(text);
+  history = [...new Set(history)].slice(0,5);
+  localStorage.setItem("history", JSON.stringify(history));
+  renderHistory();
+}
+
+function renderHistory() {
+  let history = JSON.parse(localStorage.getItem("history")) || [];
+  historyList.innerHTML = history.map(i => `• ${i}`).join("<br>");
+}
+
+renderHistory();
+
+/* THEME */
+function setTheme(t) {
+  document.body.className = t;
+  localStorage.setItem("theme", t);
+}
+
+let saved = localStorage.getItem("theme");
+if (saved) document.body.className = saved;
+</script>
+
+</body>
+</html>
